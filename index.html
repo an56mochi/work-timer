@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1e3a8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="作業タイマー">
+<link rel="manifest" href="manifest.json">
+<title>🦊 作業タイマー</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+    background: linear-gradient(135deg, #f0f4ff 0%, #faf5ff 100%);
+    min-height: 100vh;
+    min-height: -webkit-fill-available;
+    padding: 16px 16px 32px;
+    color: #1e293b;
+  }
+
+  .container { max-width: 520px; margin: 0 auto; }
+
+  /* ヘッダー */
+  .header {
+    background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
+    border-radius: 16px;
+    padding: 18px 20px;
+    color: white;
+    margin-bottom: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .header h1 { font-size: 17px; font-weight: 700; }
+  .header .date { font-size: 12px; opacity: 0.85; margin-top: 3px; }
+  .header .icon { font-size: 34px; }
+
+  /* カード共通 */
+  .card {
+    background: white;
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+    margin-bottom: 14px;
+  }
+
+  /* タスク入力 */
+  .label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    margin-bottom: 8px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .task-input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 2px solid #e2e8f0;
+    border-radius: 12px;
+    font-size: 16px; /* iOSズーム防止のため16px */
+    font-family: inherit;
+    transition: border-color 0.2s;
+    background: #f8fafc;
+  }
+  .task-input:focus { outline: none; border-color: #3b82f6; background: white; }
+  .task-input:disabled { background: #f1f5f9; color: #64748b; }
+
+  /* プリセット */
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .preset-btn {
+    padding: 6px 12px;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 20px;
+    background: white;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    color: #475569;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .preset-btn:active { background: #eff6ff; border-color: #3b82f6; color: #3b82f6; }
+
+  /* タイマー */
+  .timer-display { text-align: center; padding: 18px 0 14px; }
+  .timer-digits {
+    font-size: 58px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: #1e3a8a;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+    line-height: 1;
+  }
+  .timer-digits.running { color: #2563eb; }
+  .timer-digits.paused  { color: #f59e0b; }
+  .timer-status { font-size: 13px; color: #94a3b8; margin-top: 8px; min-height: 20px; }
+
+  /* ボタン */
+  .btn-row { display: flex; gap: 8px; margin-top: 4px; }
+  .btn {
+    padding: 14px 12px;
+    border: none;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.12s;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active { transform: scale(0.95); }
+  .btn:disabled { opacity: 0.35; cursor: not-allowed; transform: none; }
+
+  .btn-start  { background: linear-gradient(135deg,#22c55e,#16a34a); color:#fff; flex:1.2; }
+  .btn-pause  { background: linear-gradient(135deg,#f59e0b,#d97706); color:#fff; flex:1.2; }
+  .btn-save   { background: linear-gradient(135deg,#3b82f6,#1d4ed8); color:#fff; flex:1.2; }
+  .btn-reset  { background: #f1f5f9; color:#64748b; flex:0.6; }
+  .btn-notion { background: linear-gradient(135deg,#1e3a8a,#3b82f6); color:#fff; flex:1; }
+  .btn-csv    { background: #f1f5f9; color:#475569; flex:1; }
+
+  /* 記録リスト */
+  .records-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .records-title { font-size: 14px; font-weight: 700; }
+  .total-badge {
+    background: #eff6ff;
+    color: #1d4ed8;
+    padding: 4px 11px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .date-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+  .date-tab {
+    padding: 5px 14px;
+    border-radius: 20px;
+    border: 1.5px solid #e2e8f0;
+    background: white;
+    font-size: 12px;
+    cursor: pointer;
+    color: #64748b;
+    font-family: inherit;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .date-tab.active { background:#1e3a8a; color:white; border-color:#1e3a8a; }
+
+  .record-list { list-style: none; }
+  .record-item {
+    display: flex;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid #f1f5f9;
+    gap: 8px;
+    animation: fadeIn 0.25s ease;
+  }
+  .record-item:last-child { border-bottom: none; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:none} }
+
+  .record-time  { font-size:11px; color:#94a3b8; min-width:38px; line-height:1.4; }
+  .record-name  { flex:1; font-size:13px; font-weight:500; word-break:break-all; }
+  .record-duration { font-size:13px; font-weight:700; color:#1e3a8a; min-width:66px; text-align:right; font-variant-numeric:tabular-nums; }
+  .record-delete {
+    background:none; border:none; color:#cbd5e1; cursor:pointer;
+    font-size:16px; padding:4px 6px; border-radius:6px;
+  }
+  .record-delete:active { color:#ef4444; }
+
+  .empty-state { text-align:center; color:#94a3b8; font-size:14px; padding:24px 0; }
+
+  .export-row { display:flex; gap:8px; margin-top:14px; }
+
+  /* トースト */
+  .toast {
+    position:fixed; bottom:24px; left:50%;
+    transform:translateX(-50%) translateY(80px);
+    background:#1e293b; color:white;
+    padding:12px 20px; border-radius:12px;
+    font-size:14px; transition:transform 0.3s ease;
+    z-index:1000; white-space:nowrap;
+    box-shadow:0 4px 20px rgba(0,0,0,0.25);
+  }
+  .toast.show { transform:translateX(-50%) translateY(0); }
+
+  /* 通知バッジ */
+  .install-banner {
+    background: #fefce8;
+    border: 1.5px solid #fde68a;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: #78350f;
+    margin-bottom: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .install-banner button {
+    background: #f59e0b;
+    color: white;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    font-family: inherit;
+  }
+  .install-banner .close-btn {
+    background: none;
+    color: #a16207;
+    padding: 4px;
+    font-size: 16px;
+    min-width: 24px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- インストールバナー（PWA未インストール時） -->
+  <div class="install-banner" id="installBanner" style="display:none">
+    <span>📱 ホーム画面に追加してアプリとして使えます！</span>
+    <button onclick="promptInstall()">追加する</button>
+    <button class="close-btn" onclick="document.getElementById('installBanner').style.display='none'">✕</button>
+  </div>
+
+  <!-- ヘッダー -->
+  <div class="header">
+    <div>
+      <h1>🦊 作業タイマー</h1>
+      <div class="date" id="headerDate"></div>
+    </div>
+    <div class="icon">⏱️</div>
+  </div>
+
+  <!-- タイマーカード -->
+  <div class="card">
+    <label class="label">📝 作業名</label>
+    <input type="text" class="task-input" id="taskInput" placeholder="作業名を入力" maxlength="50">
+    <div class="presets">
+      <button class="preset-btn" onclick="setPreset('📧 メール返信')">📧 メール返信</button>
+      <button class="preset-btn" onclick="setPreset('📄 書類作成')">📄 書類作成</button>
+      <button class="preset-btn" onclick="setPreset('🐷 農場巡回')">🐷 農場巡回</button>
+      <button class="preset-btn" onclick="setPreset('📞 電話対応')">📞 電話対応</button>
+      <button class="preset-btn" onclick="setPreset('📊 報告作成')">📊 報告作成</button>
+      <button class="preset-btn" onclick="setPreset('🔬 検査・診療')">🔬 検査・診療</button>
+      <button class="preset-btn" onclick="setPreset('💻 PC作業')">💻 PC作業</button>
+      <button class="preset-btn" onclick="setPreset('📅 会議・打合せ')">📅 会議・打合せ</button>
+    </div>
+
+    <div class="timer-display">
+      <div class="timer-digits" id="timerDisplay">00:00:00</div>
+      <div class="timer-status" id="timerStatus">⏸ 待機中</div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-start" id="btnStart" onclick="startTimer()">▶ 開始</button>
+      <button class="btn btn-pause" id="btnPause" onclick="pauseTimer()" disabled>⏸ 一時停止</button>
+      <button class="btn btn-save"  id="btnSave"  onclick="saveRecord()"  disabled>✅ 記録</button>
+      <button class="btn btn-reset" id="btnReset" onclick="resetTimer()">🔄</button>
+    </div>
+  </div>
+
+  <!-- 記録カード -->
+  <div class="card">
+    <div class="records-header">
+      <div class="records-title">📋 作業記録</div>
+      <div class="total-badge" id="totalBadge">合計 00:00:00</div>
+    </div>
+    <div class="date-tabs">
+      <button class="date-tab active" id="tabToday" onclick="switchTab('today')">今日</button>
+      <button class="date-tab" id="tabAll" onclick="switchTab('all')">すべて</button>
+    </div>
+    <ul class="record-list" id="recordList">
+      <li class="empty-state">まだ記録がありません 🌱</li>
+    </ul>
+    <div class="export-row">
+      <button class="btn btn-notion" onclick="copyToNotion()">📋 Notionにコピー</button>
+      <button class="btn btn-csv"    onclick="downloadCSV()">📥 CSV保存</button>
+    </div>
+  </div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── PWA ────────────────────────────────────
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('installBanner').style.display = 'flex';
+});
+function promptInstall() {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(() => {
+    deferredPrompt = null;
+    document.getElementById('installBanner').style.display = 'none';
+  });
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// ─── 状態 ────────────────────────────────────
+let timerInterval = null, elapsed = 0, startTimestamp = null;
+let isRunning = false, isPaused = false, sessionStart = null;
+let currentTab = 'today';
+
+window.onload = () => { updateHeaderDate(); renderRecords(); };
+
+function updateHeaderDate() {
+  const d = new Date();
+  const w = ['日','月','火','水','木','金','土'];
+  document.getElementById('headerDate').textContent =
+    `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日（${w[d.getDay()]}）`;
+}
+
+// ─── プリセット ──────────────────────────────
+function setPreset(name) {
+  document.getElementById('taskInput').value = name;
+}
+
+// ─── タイマー ────────────────────────────────
+function startTimer() {
+  const name = document.getElementById('taskInput').value.trim();
+  if (!name) { showToast('⚠️ 作業名を入力してください'); return; }
+  if (!isPaused) { sessionStart = formatTime(new Date()); elapsed = 0; }
+  isRunning = true; isPaused = false;
+  startTimestamp = Date.now() - elapsed * 1000;
+  timerInterval = setInterval(() => {
+    elapsed = Math.floor((Date.now() - startTimestamp) / 1000);
+    document.getElementById('timerDisplay').textContent = formatElapsed(elapsed);
+  }, 500);
+  setUI('running');
+}
+
+function pauseTimer() {
+  if (!isRunning) return;
+  clearInterval(timerInterval);
+  isRunning = false; isPaused = true;
+  setUI('paused');
+}
+
+function saveRecord() {
+  clearInterval(timerInterval);
+  isRunning = false; isPaused = false;
+  const name = document.getElementById('taskInput').value.trim();
+  const now = new Date();
+  const rec = {
+    id: Date.now(),
+    date: formatDate(now),
+    startTime: sessionStart || formatTime(now),
+    taskName: name,
+    duration: elapsed,
+    durationStr: formatElapsed(elapsed)
+  };
+  const records = loadRecords();
+  records.unshift(rec);
+  saveRecords(records);
+  resetTimer();
+  renderRecords();
+  showToast('✅ 記録しました！');
+}
+
+function resetTimer() {
+  clearInterval(timerInterval);
+  elapsed = 0; isRunning = false; isPaused = false; sessionStart = null;
+  document.getElementById('timerDisplay').textContent = '00:00:00';
+  document.getElementById('taskInput').value = '';
+  setUI('idle');
+}
+
+function setUI(state) {
+  const disp  = document.getElementById('timerDisplay');
+  const stat  = document.getElementById('timerStatus');
+  const btnS  = document.getElementById('btnStart');
+  const btnP  = document.getElementById('btnPause');
+  const btnSv = document.getElementById('btnSave');
+  const inp   = document.getElementById('taskInput');
+  if (state === 'running') {
+    disp.className = 'timer-digits running';
+    stat.textContent = '▶ 計測中...';
+    btnS.disabled = true; btnP.disabled = false; btnSv.disabled = false;
+    inp.disabled = true;
+  } else if (state === 'paused') {
+    disp.className = 'timer-digits paused';
+    stat.textContent = '⏸ 一時停止中';
+    btnS.disabled = false; btnS.innerHTML = '▶ 再開';
+    btnP.disabled = true; btnSv.disabled = false;
+  } else {
+    disp.className = 'timer-digits';
+    stat.textContent = '⏸ 待機中';
+    btnS.disabled = false; btnS.innerHTML = '▶ 開始';
+    btnP.disabled = true; btnSv.disabled = true;
+    inp.disabled = false;
+  }
+}
+
+// ─── 記録 ────────────────────────────────────
+function loadRecords() {
+  try { return JSON.parse(localStorage.getItem('workRecords') || '[]'); }
+  catch { return []; }
+}
+function saveRecords(r) { localStorage.setItem('workRecords', JSON.stringify(r)); }
+function deleteRecord(id) {
+  saveRecords(loadRecords().filter(r => r.id !== id));
+  renderRecords();
+}
+function switchTab(tab) {
+  currentTab = tab;
+  document.getElementById('tabToday').className = 'date-tab' + (tab==='today'?' active':'');
+  document.getElementById('tabAll').className   = 'date-tab' + (tab==='all'?' active':'');
+  renderRecords();
+}
+
+function renderRecords() {
+  const all = loadRecords();
+  const today = formatDate(new Date());
+  const records = currentTab === 'today' ? all.filter(r => r.date === today) : all;
+  const list = document.getElementById('recordList');
+  if (!records.length) {
+    list.innerHTML = '<li class="empty-state">まだ記録がありません 🌱</li>';
+    document.getElementById('totalBadge').textContent = '合計 00:00:00';
+    return;
+  }
+  const total = records.reduce((s,r) => s + (r.duration||0), 0);
+  document.getElementById('totalBadge').textContent = '合計 ' + formatElapsed(total);
+  list.innerHTML = records.map(r => `
+    <li class="record-item">
+      <span class="record-time">${r.date !== today ? r.date.slice(5)+'<br>' : ''}${r.startTime}</span>
+      <span class="record-name">${esc(r.taskName)}</span>
+      <span class="record-duration">${r.durationStr}</span>
+      <button class="record-delete" onclick="deleteRecord(${r.id})">✕</button>
+    </li>`).join('');
+}
+
+// ─── エクスポート ─────────────────────────────
+function copyToNotion() {
+  const all = loadRecords();
+  const today = formatDate(new Date());
+  const records = currentTab === 'today' ? all.filter(r => r.date === today) : all;
+  if (!records.length) { showToast('⚠️ 記録がありません'); return; }
+  const total = records.reduce((s,r) => s+(r.duration||0), 0);
+  const md = `| 日付 | 開始 | 作業名 | 所要時間 |\n|------|------|--------|----------|\n`
+    + records.map(r=>`| ${r.date} | ${r.startTime} | ${r.taskName} | ${r.durationStr} |`).join('\n')
+    + `\n\n**合計: ${formatElapsed(total)}**`;
+  navigator.clipboard.writeText(md)
+    .then(()=>showToast('📋 Notionにコピーしました！'))
+    .catch(()=>showToast('⚠️ コピーに失敗しました'));
+}
+
+function downloadCSV() {
+  const all = loadRecords();
+  const today = formatDate(new Date());
+  const records = currentTab === 'today' ? all.filter(r => r.date === today) : all;
+  if (!records.length) { showToast('⚠️ 記録がありません'); return; }
+  const bom = '﻿';
+  const csv = '日付,開始時刻,作業名,所要時間\n'
+    + records.map(r=>`${r.date},${r.startTime},${r.taskName},${r.durationStr}`).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bom+csv],{type:'text/csv;charset=utf-8'}));
+  a.download = `作業記録_${today}.csv`;
+  a.click();
+  showToast('📥 CSVを保存しました！');
+}
+
+// ─── ユーティリティ ───────────────────────────
+function formatElapsed(sec) {
+  return [Math.floor(sec/3600), Math.floor((sec%3600)/60), sec%60]
+    .map(n=>String(n).padStart(2,'0')).join(':');
+}
+function formatDate(d) {
+  return `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
+}
+function formatTime(d) {
+  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>
